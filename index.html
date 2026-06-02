@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>표준 보드 시뮬레이터</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap');
+:root{
+  --bg:#0f0f13;--bg2:#16161d;--bg3:#1e1e28;--bg4:#252533;
+  --bd:#2e2e3e;--bd2:#3e3e52;
+  --tx:#e8e8f0;--tx2:#9090a8;--tx3:#5a5a72;
+  --acc:#7c6af5;--ac2:#9b8aff;--acb:#7c6af520;
+  --blue:#4a9eff;--blb:#4a9eff18;
+  --amber:#f5a623;--amb:#f5a62318;
+  --green:#4caf7d;--grb:#4caf7d18;
+  --purple:#c77dff;--pub:#c77dff18;
+  --teal:#38c9b0;--tlb:#38c9b018;
+  --red:#ff5f7e;--rdb:#ff5f7e18;
+  --pink:#ff8fab;--pkb:#ff8fab18;
+  --orange:#ff9f43;--ogb:#ff9f4318;
+  --cyan:#00d2ff;--cyb:#00d2ff18;
+  --gold:#ffd700;--gob:#ffd70020;
+  --sakura:#ffb7c5;--skb:#ffb7c520;
+  --gray:#6b6b80;--gyb:#6b6b8018;
+  --r:8px;--rl:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--tx);font-family:'Noto Sans KR',sans-serif;min-height:100vh;}
+.app{max-width:1180px;margin:0 auto;padding:16px 14px;}
+
+/* ─ 헤더 ─ */
+.hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;}
+.hdr-title{font-size:19px;font-weight:700;}
+.hdr-title span{color:var(--ac2);}
+.mode-badge{font-size:11px;font-weight:700;padding:2px 9px;border-radius:9px;margin-left:8px;vertical-align:middle;}
+.mb-normal{background:var(--blb);color:var(--blue);}
+.mb-altered{background:var(--rdb);color:var(--red);animation:mbpulse 1.4s ease infinite;}
+@keyframes mbpulse{0%,100%{opacity:1;}50%{opacity:.5;}}
+.sbar{background:var(--bg3);border:1px solid var(--bd);border-radius:var(--r);padding:6px 12px;font-size:11px;color:var(--tx2);display:flex;gap:12px;flex-wrap:wrap;}
+.sbar strong{color:var(--tx);}
+.sbar .w{color:var(--amber);}
+.sbar .d{color:var(--red);}
+
+/* ─ 레이아웃 ─ */
+.grid{display:grid;grid-template-columns:1fr 292px;gap:12px;margin-bottom:12px;align-items:start;}
+@media(max-width:800px){.grid{grid-template-columns:1fr;}}
+.card{background:var(--bg2);border:1px solid var(--bd);border-radius:var(--rl);padding:13px;}
+.ctitle{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--tx3);margin-bottom:9px;}
+
+/* ─ 보드 ─ */
+.board-wrap{overflow-x:auto;display:flex;justify-content:center;align-items:flex-start;}
+.board{display:grid;grid-template-columns:repeat(25,28px);grid-template-rows:repeat(11,28px);gap:3px;width:fit-content;}
+.sq{width:28px;height:28px;border-radius:5px;border:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;text-align:center;padding:2px;user-select:none;transition:border-color .15s,box-shadow .15s;cursor:default;}
+.sq.empty-cell{background:transparent!important;border:none!important;pointer-events:none;box-shadow:none!important;}
+.sq.start-tile{background:var(--bg3)!important;border:2px solid var(--teal)!important;cursor:default;}
+.sq.start-tile.active{border-color:var(--teal)!important;box-shadow:0 0 10px #38c9b060!important;}
+.sq .sn{font-size:6px;color:var(--tx3);font-family:'JetBrains Mono',monospace;line-height:1;}
+.sq .si{font-size:6px;color:var(--tx2);line-height:1.2;margin-top:1px;}
+/* 칸 타입 색상 */
+.c-견습생{background:#c77dff18;border-color:#c77dff20;}
+.c-용사{background:var(--amb);border-color:#f5a62320;}
+.c-S{background:var(--gob);border-color:#ffd70020;}
+.c-A{background:var(--tlb);border-color:#38c9b020;}
+.c-방향치{background:var(--blb);border-color:#4a9eff20;}
+.c-뽑기권{background:var(--grb);border-color:#4caf7d20;}
+.c-글라이딩{background:var(--cyb);border-color:#00d2ff20;}
+.c-탈것{background:var(--pkb);border-color:#ff8fab20;}
+.c-한정{background:var(--ogb);border-color:#ff9f4320;}
+.c-안식{background:var(--skb);border-color:#ffb7c520;}
+.fork-entry{border-color:var(--acc)!important;border-width:1.5px!important;}
+/* 활성 칸 */
+.sq.active{border-color:var(--ac2)!important;border-width:2px!important;box-shadow:0 0 10px #7c6af550;}
+.sq.active::after{content:'';position:absolute;inset:-3px;border-radius:7px;border:2px solid var(--ac2);animation:aring 1.2s ease-out infinite;}
+@keyframes aring{0%{opacity:.8;transform:scale(1);}100%{opacity:0;transform:scale(1.35);}}
+.sq.flash{animation:sflash .3s ease;}
+@keyframes sflash{0%{background:var(--acb);}100%{}}
+/* 나쿠펜다 칸 */
+.sq.naku{border-color:var(--sakura)!important;border-width:2px!important;box-shadow:0 0 10px #ffb7c550;}
+.sq.naku::before{content:'🌸';position:absolute;top:-10px;left:50%;transform:translateX(-50%);font-size:13px;animation:nbob .7s ease infinite alternate;z-index:10;}
+@keyframes nbob{0%{top:-10px;}100%{top:-14px;}}
+
+/* ─ 갈림길 ─ */
+.forks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;}
+.fork-panel{background:var(--bg3);border:1px solid var(--bd2);border-radius:var(--r);padding:8px;}
+.fl{font-size:10px;font-weight:700;color:var(--ac2);margin-bottom:5px;}
+.fg{display:flex;gap:3px;flex-wrap:wrap;}
+.fsq{width:33px;height:33px;border-radius:5px;border:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2px;transition:.15s;}
+.fsq .sn{font-size:6px;color:var(--tx3);font-family:'JetBrains Mono',monospace;}
+.fsq .si{font-size:6px;color:var(--tx2);margin-top:1px;}
+.fsq.active{border-color:var(--ac2)!important;border-width:2px!important;box-shadow:0 0 6px #7c6af550;}
+.fsq.flash{animation:sflash .3s ease;}
+
+/* ─ 나쿠 배너 ─ */
+.naku-banner{background:var(--skb);border:1px solid #ffb7c540;border-radius:var(--r);padding:8px 12px;margin-top:7px;display:none;}
+.naku-banner.show{display:block;}
+.nb-title{font-size:11px;font-weight:700;color:var(--sakura);}
+.nb-body{font-size:12px;color:var(--tx2);margin-top:2px;}
+.nb-body strong{color:var(--gold);}
+
+/* ─ 오른쪽 패널 ─ */
+.rpanel{display:flex;flex-direction:column;gap:10px;}
+.pos-big{font-size:29px;font-weight:700;color:var(--ac2);font-family:'JetBrains Mono',monospace;line-height:1;}
+.pos-sub{font-size:11px;color:var(--tx2);margin-top:3px;}
+.pos-badge{display:inline-block;padding:2px 9px;border-radius:14px;font-size:11px;font-weight:700;margin-top:5px;}
+.sind{font-size:11px;padding:3px 9px;border-radius:4px;display:inline-block;margin-top:5px;font-weight:600;}
+.sn-NORMAL{background:var(--grb);color:var(--green);}
+.sn-FORK_WAIT{background:var(--acb);color:var(--ac2);}
+.sn-FORK_INSIDE{background:var(--pub);color:var(--purple);}
+.sn-PITY{background:var(--gob);color:var(--gold);}
+.sn-NAKU{background:var(--skb);color:var(--sakura);}
+/* 천장 게이지 */
+.gauge-row{display:flex;justify-content:space-between;font-size:11px;color:var(--tx2);margin-top:7px;margin-bottom:3px;}
+.gval{font-family:'JetBrains Mono',monospace;font-weight:700;}
+.gval.ok{color:var(--green);}.gval.w{color:var(--amber);}.gval.d{color:var(--red);}
+.gauge{height:5px;background:var(--bd);border-radius:3px;overflow:hidden;}
+.gbar{height:100%;border-radius:3px;transition:width .3s,background .3s;}
+.gauge-hint{font-size:10px;color:var(--tx3);display:flex;justify-content:space-between;margin-top:2px;}
+/* 포인트선물 게이지 */
+.gift-row{display:flex;justify-content:space-between;font-size:11px;color:var(--amber);margin-top:6px;margin-bottom:2px;}
+.gauge-amber .gbar{background:var(--amber);}
+/* 마일스톤 */
+.ms-mini{margin-top:7px;}
+.ms-row{display:flex;justify-content:space-between;align-items:center;font-size:11px;padding:2px 0;}
+.ms-done span:first-child{text-decoration:line-through;color:var(--tx3);}
+.ms-tag{font-size:10px;padding:1px 6px;border-radius:8px;font-weight:700;}
+
+/* ─ 버튼 ─ */
+.btn{flex:1;padding:9px 8px;border-radius:var(--r);border:1px solid var(--bd2);background:var(--bg3);color:var(--tx);font-family:'Noto Sans KR',sans-serif;font-size:12px;font-weight:700;cursor:pointer;transition:.15s;letter-spacing:-.3px;}
+.btn:hover:not(:disabled){background:var(--bg4);border-color:var(--acc);color:var(--ac2);}
+.btn:active:not(:disabled){transform:scale(.97);}
+.btn:disabled{opacity:.35;cursor:not-allowed;}
+.btn-p{background:var(--acb);border-color:var(--acc);color:var(--ac2);}
+.btn-p:hover:not(:disabled){background:var(--acc);color:#fff;}
+.btn-r{background:var(--rdb);border-color:#ff5f7e40;color:var(--red);}
+.btn-r:hover:not(:disabled){background:var(--red);color:#fff;}
+.btn-g{background:var(--grb);border-color:#4caf7d40;color:var(--green);}
+.btn-g:hover:not(:disabled){background:var(--green);color:#fff;}
+.btn-gold{background:var(--gob);border-color:#ffd70040;color:var(--gold);}
+.btn-gold:hover:not(:disabled){background:var(--gold);color:#000;}
+.brow{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;}
+
+/* ─ 주사위 ─ */
+.drow{display:flex;align-items:center;gap:12px;}
+.dface{width:50px;height:50px;background:var(--bg3);border:2px solid var(--bd2);border-radius:10px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:6px;gap:3px;}
+.dface.roll{animation:droll .3s ease;border-color:var(--acc);}
+@keyframes droll{0%,100%{transform:rotate(0);}25%{transform:rotate(-8deg)scale(.94);}75%{transform:rotate(8deg)scale(.94);}}
+.dot{border-radius:50%;background:var(--tx2);}
+.dot.on{background:var(--ac2);box-shadow:0 0 4px var(--acc);}
+.dlast{font-size:22px;font-weight:700;color:var(--ac2);font-family:'JetBrains Mono',monospace;}
+.dlbl{font-size:11px;color:var(--tx2);}
+
+/* ─ 이벤트 배너 ─ */
+.evbanner{border-radius:var(--r);padding:8px 12px;margin-top:7px;display:none;}
+.evbanner.show{display:block;animation:evfl .35s ease;}
+@keyframes evfl{0%{opacity:.3;transform:scale(.96);}100%{opacity:1;transform:scale(1);}}
+.ev-title{font-size:11px;font-weight:700;}
+.ev-item{font-size:13px;font-weight:700;margin-top:2px;}
+
+/* ─ 탭 ─ */
+.tabs{display:flex;gap:2px;background:var(--bg3);border-radius:var(--r);padding:3px;margin-bottom:10px;}
+.tbtn{flex:1;padding:5px 4px;background:transparent;border:none;border-radius:6px;color:var(--tx2);font-size:10px;font-weight:600;cursor:pointer;font-family:'Noto Sans KR',sans-serif;transition:.15s;}
+.tbtn.on{background:var(--bg4);color:var(--tx);}
+.tpane{display:none;}.tpane.on{display:block;}
+
+/* ─ 확률 테이블 ─ */
+.pt{width:100%;border-collapse:collapse;font-size:12px;}
+.pt th{color:var(--tx3);font-weight:600;padding:4px 6px;text-align:left;border-bottom:1px solid var(--bd);font-size:10px;text-transform:uppercase;letter-spacing:.05em;}
+.pt td{padding:4px 6px;border-bottom:1px solid var(--bd);}
+.pt tr:last-child td{border-bottom:none;}
+.mono{font-family:'JetBrains Mono',monospace;font-size:11px;}
+.dp{color:var(--green);}.dn{color:var(--red);}.dz{color:var(--tx3);}
+.ib{display:inline-block;padding:1px 7px;border-radius:10px;font-size:10px;font-weight:700;}
+.sdiv{background:var(--bd2);height:1px;margin:4px 0;}
+.shdr{font-size:10px;font-weight:700;color:var(--tx3);padding:6px 6px 2px;letter-spacing:.05em;text-transform:uppercase;}
+.sum-row td{background:var(--bg3)!important;font-weight:700;font-size:11px;color:var(--tx2);}
+
+/* ─ S 기록 ─ */
+.slog-entry{padding:6px 8px;border-bottom:1px solid var(--bd);}
+.slog-entry:last-child{border-bottom:none;}
+.sle-hdr{display:flex;justify-content:space-between;align-items:center;}
+.sle-n{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--purple);font-size:13px;}
+.sle-r{font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--gold);}
+.sle-d{font-size:11px;color:var(--tx2);margin-top:2px;}
+.sbadge{font-size:10px;padding:1px 5px;border-radius:7px;font-weight:700;margin-left:4px;}
+
+/* ─ 아이템 로그 ─ */
+.ilog{max-height:260px;overflow-y:auto;}
+.lrow{display:flex;align-items:center;gap:5px;padding:3px 0;border-bottom:1px solid var(--bd);font-size:11px;}
+.lrow:last-child{border-bottom:none;}
+.lr{color:var(--tx3);font-family:'JetBrains Mono',monospace;min-width:32px;}
+.ld{color:var(--ac2);font-family:'JetBrains Mono',monospace;font-weight:700;min-width:20px;}
+.ls{color:var(--tx2);min-width:28px;font-family:'JetBrains Mono',monospace;}
+.li{flex:1;display:flex;flex-wrap:wrap;gap:2px;align-items:center;}
+.lx{font-size:10px;}
+
+/* ─ 주사위 통계 ─ */
+.fbars{display:flex;flex-direction:column;gap:4px;}
+.frow{display:flex;align-items:center;gap:6px;}
+.flb{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--ac2);font-weight:700;min-width:12px;}
+.fw{flex:1;background:var(--bg3);border-radius:3px;height:15px;position:relative;overflow:hidden;}
+.fb{height:100%;border-radius:3px;transition:width .4s;min-width:2px;background:var(--acb);}
+.fb.ov{background:var(--grb);}.fb.un{background:var(--rdb);}
+.fline{position:absolute;top:0;bottom:0;width:2px;background:#7c6af570;}
+.fv{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--tx2);min-width:54px;text-align:right;}
+.rdice{display:flex;flex-wrap:wrap;gap:2px;margin-top:7px;}
+.md{width:18px;height:18px;border-radius:4px;background:var(--bg3);border:1px solid var(--bd);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;font-family:'JetBrains Mono',monospace;}
+.md.d1{color:#ff5f7e;border-color:#ff5f7e28;}.md.d2{color:#f5a623;border-color:#f5a62328;}
+.md.d3{color:#4caf7d;border-color:#4caf7d28;}.md.d4{color:#4a9eff;border-color:#4a9eff28;}
+.md.d5{color:#c77dff;border-color:#c77dff28;}.md.d6{color:#38c9b0;border-color:#38c9b028;}
+
+/* ─ 컨트롤 ─ */
+.ctrlrow{display:flex;gap:6px;flex-wrap:wrap;}
+.ctrlrow .btn{flex:none;padding:6px 11px;font-size:12px;}
+.sinfo{font-size:11px;color:var(--tx3);margin-top:4px;}
+
+/* ─ 팝업 ─ */
+.popup{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.8);background:var(--bg2);border:2px solid var(--acc);border-radius:var(--rl);padding:14px 24px;text-align:center;z-index:200;opacity:0;pointer-events:none;transition:.2s;min-width:165px;}
+.popup.show{opacity:1;transform:translate(-50%,-50%) scale(1);}
+.psq{font-size:11px;color:var(--tx2);margin-bottom:2px;}
+.pitem{font-size:17px;font-weight:700;}
+.psub{font-size:11px;color:var(--tx3);margin-top:2px;}
+.pbonus{font-size:11px;font-weight:600;margin-top:4px;padding:3px 9px;border-radius:5px;display:none;}
+.pbonus.show{display:inline-block;}
+
+::-webkit-scrollbar{width:4px;height:4px;}
+::-webkit-scrollbar-track{background:var(--bg2);}
+::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:4px;}
+.toast{position:fixed;bottom:16px;right:16px;background:var(--bg3);border:1px solid var(--bd2);border-radius:var(--r);padding:8px 13px;font-size:12px;opacity:0;transform:translateY(8px);transition:.2s;z-index:500;pointer-events:none;}
+.toast.show{opacity:1;transform:translateY(0);}
+.toast.ok{border-color:#4caf7d50;color:var(--green);}
+.toast.err{border-color:#ff5f7e50;color:var(--red);}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- 헤더 -->
+<div class="hdr">
+  <div class="hdr-title">표준 보드 <span>시뮬레이터</span>
+    <span class="mode-badge mb-normal" id="mode-badge">기본 보드</span>
+  </div>
+  <div class="sbar">
+    <span>총 굴림: <strong id="st-rolls">0</strong>회</span>
+    <span>위치: <strong id="st-pos">1번</strong></span>
+    <span id="st-pity-wrap">S천장: <strong id="st-pity">0/90</strong></span>
+    <span>선물: <strong id="st-gift">0/10</strong></span>
+    <span>보드: <strong id="st-mode">기본</strong></span>
+  </div>
+</div>
+
+<!-- 메인 -->
+<div class="grid">
+  <!-- 보드 -->
+  <div class="card">
+    <div class="ctitle" id="board-title">기본 보드</div>
+    <div class="board-wrap">
+      <div class="board" id="board"></div>
+      <div class="naku-banner" id="naku-banner">
+        <div class="nb-title">🌸 안식의 땅 — 나쿠펜다 등장!</div>
+        <div class="nb-body" id="naku-body">나쿠펜다를 따라잡으면 탈차원 기물 +30개!</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 오른쪽 -->
+  <div class="rpanel">
+    <!-- 상태 -->
+    <div class="card">
+      <div class="ctitle">현재 상태</div>
+      <div class="pos-big" id="pos-big">1</div>
+      <div class="pos-sub" id="pos-sub">기본칸 1번</div>
+      <div class="pos-badge" id="pos-badge" style="background:var(--tlb);color:var(--teal)">A캐릭터</div>
+      <div class="sind sn-NORMAL" id="state-ind">● 일반 이동</div>
+      <!-- 천장 게이지 -->
+      <div class="gauge-row"><span>S급 천장</span><span class="gval ok" id="g-pity">0/90</span></div>
+      <div class="gauge"><div class="gbar" id="gb-pity" style="width:0%;background:var(--green)"></div></div>
+      <div class="gauge-hint"><span>0</span><span style="color:var(--amber)">70변형</span><span>90확정</span></div>
+      <!-- 마일스톤 -->
+      <div class="ms-mini">
+        <div style="font-size:10px;color:var(--tx3);margin-bottom:2px;font-weight:700;letter-spacing:.05em">MILESTONE</div>
+        <div class="ms-row" id="ms-50"><span>50회 [풍향계] → 글라이딩 스킨</span><span class="ms-tag" style="background:var(--cyb);color:var(--cyan)">미달성</span></div>
+        <div class="ms-row" id="ms-120"><span>120회 [튜닝타임] → 탈것 스킨</span><span class="ms-tag" style="background:var(--pkb);color:var(--pink)">미달성</span></div>
+        <div class="ms-row" id="ms-200"><span>200회 [오늘의코디] → 한정 스킨</span><span class="ms-tag" style="background:var(--ogb);color:var(--orange)">미달성</span></div>
+      </div>
+    </div>
+    <!-- 주사위 -->
+    <div class="card">
+      <div class="ctitle">주사위</div>
+      <div class="brow">
+        <button class="btn btn-p" id="btn1" onclick="doRoll(1)">1회</button>
+        <button class="btn" id="btn10" onclick="doRoll(10)">10회</button>
+        <button class="btn btn-gold" id="btnS" onclick="rollUntilS()">S까지</button>
+      </div>
+      <div class="drow">
+        <div class="dface" id="dface">
+          <div class="dot" id="d0"></div><div class="dot" id="d1"></div><div class="dot" id="d2"></div>
+          <div class="dot" id="d3"></div><div class="dot" id="d4"></div><div class="dot" id="d5"></div>
+          <div class="dot" id="d6"></div><div class="dot" id="d7"></div><div class="dot" id="d8"></div>
+        </div>
+        <div><div class="dlast" id="dlast">—</div><div class="dlbl">마지막 눈금</div></div>
+      </div>
+      <div class="gift-row"><span id="gift-txt">포인트 선물까지: 10회</span><span id="gift-tot" style="color:var(--tx3)">총0회</span></div>
+      <div class="gauge gauge-amber"><div class="gbar" id="gb-gift" style="width:0%"></div></div>
+      <div class="evbanner" id="evbanner"><div class="ev-title" id="ev-title"></div><div class="ev-item" id="ev-item"></div></div>
+    </div>
+    <!-- 관리 -->
+    <div class="card">
+      <div class="ctitle">기록 관리</div>
+      <div class="ctrlrow">
+        <button class="btn" onclick="saveGame()">💾 저장</button>
+        <button class="btn" onclick="loadGame()">📂 불러오기</button>
+        <button class="btn btn-r" onclick="resetGame()">↺ 초기화</button>
+      </div>
+      <div class="ctrlrow" style="margin-top:5px">
+        <button class="btn btn-g" onclick="exportCSV()">📊 CSV 출력</button>
+      </div>
+      <div class="ctrlrow" style="margin-top:5px">
+        <button class="btn" id="btn-toggle-board" onclick="toggleBoard()" style="background:var(--rdb);border-color:#ff5f7e40;color:var(--red)">🔥 변형 보드로 전환</button>
+      </div>
+      <div class="sinfo" id="sinfo">저장된 기록 없음</div>
+    </div>
+  </div>
+</div>
+
+<!-- 통계 패널 -->
+<div class="card">
+  <div class="tabs">
+    <button class="tbtn on" onclick="tab('prob')">📊 확률 통계</button>
+    <button class="tbtn" onclick="tab('slog')">⭐ S기록</button>
+    <button class="tbtn" onclick="tab('log')">📋 아이템</button>
+    <button class="tbtn" onclick="tab('dice')">🎲 주사위</button>
+  </div>
+  <div class="tpane on" id="tab-prob">
+    <table class="pt"><thead><tr><th>아이템</th><th>이론값</th><th>실측값</th><th>횟수/수량</th><th>편차</th></tr></thead>
+    <tbody id="ptbody"></tbody></table>
+    <div style="margin-top:5px;font-size:11px;color:var(--tx3)">* 방향치·탈차원·뽑기권 = 1회당 기댓값(수량) | A급 = 보드직접 이론값</div>
+  </div>
+  <div class="tpane" id="tab-slog">
+    <div id="slog-sum" style="font-size:11px;color:var(--tx2);margin-bottom:8px">S급 기록 없음</div>
+    <div style="max-height:300px;overflow-y:auto" id="slog-list"></div>
+  </div>
+  <div class="tpane" id="tab-log">
+    <div class="ilog" id="ilog"><div style="color:var(--tx3);font-size:12px;padding:10px 0">기록 없음</div></div>
+  </div>
+  <div class="tpane" id="tab-dice">
+    <div class="fbars" id="fbars"></div>
+    <div style="font-size:10px;color:var(--tx3);margin-top:4px">세로선 = 이론(1/6)</div>
+    <div style="font-size:11px;color:var(--tx2);margin:8px 0 3px">최근 100회</div>
+    <div class="rdice" id="rdice"></div>
+  </div>
+</div>
+
+</div><!-- .app -->
+
+<div class="popup" id="popup">
+  <div class="psq" id="psq"></div><div class="pitem" id="pitem"></div>
+  <div class="psub" id="psub"></div><div class="pbonus" id="pbonus"></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+// ═══════════════════════════════════════════════════════
+// 보드 데이터
+// ═══════════════════════════════════════════════════════
+// [칸번호, 아이템키, 경우의수]
+const BD_NORMAL = {
+  main:[
+    [1,'A캐릭터',6],[2,'견습생',6],[3,'방향치4',6],[4,'견습생',6],[5,'견습생',6],
+    [6,'용사',6],[7,'견습생',6],[8,'견습생',6],[9,'방향치30',6],[10,'A캐릭터',6],
+    [11,'견습생',6],[12,'용사',6],[13,'견습생',6],[14,'견습생',6],[15,'방향치50',6],
+    [16,'견습생',6],
+    [17,'A캐릭터',5],
+    [18,'용사',11],[19,'견습생',10],[20,'견습생',9],
+    [21,'방향치30',8],[22,'A아크',7],[23,'견습생',7],[24,'용사',6],
+    [25,'견습생',6],[26,'견습생',6],[27,'방향치50',6],[28,'견습생',6],[29,'A캐릭터',6],
+    [30,'용사',6],[31,'견습생',6],[32,'견습생',6],[33,'방향치30',6],[34,'견습생',6],
+    [35,'견습생',6],[36,'용사',6],[37,'A캐릭터',6],[38,'견습생',6],[39,'방향치30',6],
+    [40,'견습생',6],[41,'방향치50',6],[42,'용사',6],
+    [43,'견습생',5],
+    [44,'견습생',11],[45,'방향치30',10],[46,'견습생',9],[47,'견습생',8],
+    [48,'용사',7],[49,'뽑기권1',7],
+    [50,'견습생',6],[51,'A아크',6],[52,'방향치30',6],[53,'견습생',6],
+    [54,'용사',6],
+  ],
+  fork1:[
+    ['1_1','S캐릭터',1],['1_2','탈것스킨',2],['1_3','용사',3],['1_4','견습생',4],
+    ['1_5','용사',5],['1_6','견습생',6],['1_7','용사',6],['1_8','견습생',6],['1_9','용사',6],
+  ],
+  fork2:[
+    ['2_1','용사',1],['2_2','한정스킨',2],['2_3','뽑기권5',3],['2_4','용사',4],
+    ['2_5','용사',5],['2_6','용사',6],['2_7','용사',6],['2_8','용사',6],['2_9','용사',6],
+  ],
+};
+const BD_ALTERED = {
+  main:[
+    [1,'A캐릭터',6],[2,'견습생',6],[3,'방향치4',6],[4,'견습생',6],[5,'견습생',6],
+    [6,'S캐릭터',6],[7,'견습생',6],[8,'견습생',6],[9,'방향치30',6],[10,'A캐릭터',6],
+    [11,'견습생',6],[12,'S캐릭터',6],[13,'견습생',6],[14,'견습생',6],[15,'방향치50',6],
+    [16,'견습생',6],
+    [17,'A캐릭터',5],
+    [18,'S캐릭터',11],[19,'견습생',10],[20,'견습생',9],
+    [21,'방향치30',8],[22,'A아크',7],[23,'견습생',7],[24,'S캐릭터',6],
+    [25,'견습생',6],[26,'견습생',6],[27,'방향치50',6],[28,'견습생',6],[29,'A캐릭터',6],
+    [30,'S캐릭터',6],[31,'견습생',6],[32,'견습생',6],[33,'방향치30',6],[34,'견습생',6],
+    [35,'견습생',6],[36,'S캐릭터',6],[37,'A캐릭터',6],[38,'견습생',6],[39,'방향치30',6],
+    [40,'견습생',6],[41,'방향치50',6],[42,'S캐릭터',6],
+    [43,'견습생',5],
+    [44,'견습생',11],[45,'방향치30',10],[46,'견습생',9],[47,'견습생',8],
+    [48,'S캐릭터',7],[49,'뽑기권1',7],
+    [50,'견습생',6],[51,'A아크',6],[52,'방향치30',6],[53,'견습생',6],
+    [54,'S캐릭터',6],
+  ],
+  fork1:[
+    ['1_1','S캐릭터',1],['1_2','탈것스킨',2],['1_3','S캐릭터',3],['1_4','견습생',4],
+    ['1_5','S캐릭터',5],['1_6','견습생',6],['1_7','S캐릭터',6],['1_8','견습생',6],['1_9','S캐릭터',6],
+  ],
+  fork2:[
+    ['2_1','용사',1],['2_2','한정스킨',2],['2_3','뽑기권5',3],['2_4','용사',4],
+    ['2_5','S캐릭터',5],['2_6','용사',6],['2_7','S캐릭터',6],['2_8','용사',6],['2_9','S캐릭터',6],
+  ],
+};
+
+// ═══════════════════════════════════════════════════════
+// 보드 그리드 위치 데이터 (25×13 그리드, [번호, row, col])
+// ═══════════════════════════════════════════════════════
+const START_POS = [4, 10]; // 스타트 타일 (게임 시작 시 1회만 사용)
+const MAIN_POS_DATA = [
+  [1,4,11],[2,4,12],[3,4,13],[4,4,14],
+  [5,3,14],[6,2,14],[7,1,14],
+  [8,1,15],[9,1,16],[10,1,17],
+  [11,2,17],[12,3,17],
+  [13,4,17],[14,4,18],[15,4,19],
+  [16,5,19],[17,6,19],
+  [18,7,19],[19,8,19],[20,9,19],[21,10,19],
+  [22,10,18],[23,10,17],[24,10,16],[25,10,15],[26,10,14],
+  [27,9,14],
+  [28,9,13],[29,9,12],[30,9,11],[31,9,10],[32,9,9],[33,9,8],
+  [34,8,8],
+  [35,8,7],[36,8,6],[37,8,5],[38,8,4],
+  [39,7,4],[40,6,4],[41,5,4],[42,4,4],
+  [43,3,4],
+  [44,2,4],[45,1,4],
+  [46,1,5],[47,1,6],[48,1,7],[49,1,8],[50,1,9],[51,1,10],[52,1,11],
+  [53,2,11],[54,3,11],
+];
+// fork1 = 오른쪽 갈림길 (1_x), fork2 = 왼쪽 갈림길 (2_x)
+const FORK1_POS_DATA = [
+  ['1_1',6,21],['1_2',6,22],['1_3',6,23],['1_4',6,24],
+  ['1_5',7,24],['1_6',8,24],['1_7',8,23],['1_8',8,22],['1_9',8,21],
+];
+const FORK2_POS_DATA = [
+  ['2_1',3,2],['2_2',3,1],['2_3',3,0],
+  ['2_4',2,0],['2_5',1,0],['2_6',0,0],
+  ['2_7',0,1],['2_8',0,2],['2_9',1,2],
+];
+
+// ═══════════════════════════════════════════════════════
+// 아이템 메타데이터
+// ═══════════════════════════════════════════════════════
+const ITEM_META = {
+  '견습생':    {label:'견습생',      cls:'c-견습생', col:'#c77dff', bg:'#c77dff18'},
+  '용사':      {label:'용사',        cls:'c-용사',    col:'#f5a623', bg:'#f5a62318'},
+  'S캐릭터':   {label:'S급 캐릭터',  cls:'c-S',       col:'#ffd700', bg:'#ffd70018'},
+  'A캐릭터':   {label:'A급 캐릭터',  cls:'c-A',       col:'#38c9b0', bg:'#38c9b018'},
+  'A아크':     {label:'A급 아크',    cls:'c-A',       col:'#38c9b0', bg:'#38c9b018'},
+  'B급아크':   {label:'B급 아크',    cls:'c-방향치',  col:'#4a9eff', bg:'#4a9eff18'},
+  '방향치4':   {label:'방향치×4',    cls:'c-방향치',  col:'#4a9eff', bg:'#4a9eff18'},
+  '방향치30':  {label:'방향치×30',   cls:'c-방향치',  col:'#4a9eff', bg:'#4a9eff18'},
+  '방향치50':  {label:'방향치×50',   cls:'c-방향치',  col:'#4a9eff', bg:'#4a9eff18'},
+  '뽑기권1':   {label:'뽑기권×1',   cls:'c-뽑기권',  col:'#4caf7d', bg:'#4caf7d18'},
+  '뽑기권5':   {label:'뽑기권×5',   cls:'c-뽑기권',  col:'#4caf7d', bg:'#4caf7d18'},
+  '글라이딩스킨':{label:'글라이딩 스킨',cls:'c-글라이딩',col:'#00d2ff',bg:'#00d2ff18'},
+  '탈것스킨':  {label:'탈것 스킨',   cls:'c-탈것',    col:'#ff8fab', bg:'#ff8fab18'},
+  '한정스킨':  {label:'한정 스킨',   cls:'c-한정',    col:'#ff9f43', bg:'#ff9f4318'},
+  '안식의땅':  {label:'🌸안식의 땅', cls:'c-안식',    col:'#ffb7c5', bg:'#ffb7c518'},
+  '안식A아크': {label:'🌸안식+A아크', cls:'c-안식',    col:'#ffb7c5', bg:'#ffb7c518'},
+  '안식뽑기권': {label:'🌸안식+뽑기권', cls:'c-안식',  col:'#ffb7c5', bg:'#ffb7c518'},
+  '선물A캐릭터':{label:'A캐릭터(선물)',cls:'c-A',      col:'#38c9b0', bg:'#38c9b018'},
+  '선물A아크': {label:'A아크(선물)', cls:'c-A',       col:'#38c9b0', bg:'#38c9b018'},
+  '천장S':     {label:'S캐릭터(천장)',cls:'c-S',      col:'#ffd700', bg:'#ffd70018'},
+};
+function meta(key){return ITEM_META[key]||{label:key,cls:'',col:'#9090a8',bg:'#9090a818'};}
+
+// 아이템키 → 유형 (통계 집계용)
+function itemType(key){
+  if(['견습생','용사','S캐릭터','A캐릭터','A아크','B급아크',
+      '글라이딩스킨','탈것스킨','한정스킨','안식의땅','안식A아크','안식뽑기권',
+      '선물A캐릭터','선물A아크','천장S'].includes(key)) return key;
+  if(key==='안식A아크'||key==='안식뽑기권') return '안식의땅';
+  if(key.startsWith('방향치')) return '방향치';
+  if(key.startsWith('뽑기권')) return '뽑기권';
+  return key;
+}
+function itemQty(key){
+  if(key==='방향치4')  return 4;
+  if(key==='방향치30') return 30;
+  if(key==='방향치50') return 50;
+  if(key==='뽑기권5')  return 5;
+  return 1;
+}
+
+// 보드 칸 표시용 짧은 이름
+const SQ_SHORT = {
+  '방향치4':'방향치×4','방향치30':'방향치×30','방향치50':'방향치×50','뽑기권1':'뽑기권×1','뽑기권5':'뽑기권×5',
+  '글라이딩스킨':'글라이딩','탈것스킨':'탈것스킨','한정스킨':'한정스킨',
+  '안식의땅':'🌸안식','안식A아크':'🌸안식+A아크','안식뽑기권':'🌸안식+뽑기권','S캐릭터':'S캐릭터','A캐릭터':'A캐릭터',
+  'A아크':'A아크','견습생':'견습생','용사':'용사',
+};
+function sqShort(k){return SQ_SHORT[k]||k;}
+
+// 보드 칸 CSS 클래스
+function sqCls(key){return meta(key).cls;}
+
+// ═══════════════════════════════════════════════════════
+// 마일스톤
+// ═══════════════════════════════════════════════════════
+const MILESTONES = [
+  {rolls:50,  key:'ms50',  id:'ms-50',  event:'풍향계',     reward:'글라이딩스킨', col:'#00d2ff', bg:'#00d2ff18'},
+  {rolls:120, key:'ms120', id:'ms-120', event:'튜닝 타임',  reward:'탈것스킨',    col:'#ff8fab', bg:'#ff8fab18'},
+  {rolls:200, key:'ms200', id:'ms-200', event:'오늘의 코디',reward:'한정스킨',     col:'#ff9f43', bg:'#ff9f4318'},
+];
+
+// ═══════════════════════════════════════════════════════
+// 게임 상태
+// ═══════════════════════════════════════════════════════
+function newState(){
+  return {
+    pos:0, status:'NORMAL', forkId:null, forkPos:null,
+    totalRolls:0,
+    pity:0,           // 연속 S 미획득 (천장 카운터)
+    altered:false,    // 변형 보드 여부
+    pityFired:0,      // 천장 발동 횟수
+    giftCnt:0,        // 포인트선물 10회 카운터
+    giftTotal:0,      // 포인트선물 총 발동
+    ms:{ms50:false,ms120:false,ms200:false},
+    dfreq:{1:0,2:0,3:0,4:0,5:0,6:0},
+    cnt:{},           // itemType → 획득 횟수
+    qty:{},           // itemType → 수량 합계 (방향치·뽑기권·탈차원)
+    bonus:{탈차원:0,'방향치보너스':0},
+    sRoll:0,          // 마지막 S 이후 굴린 횟수
+    sLog:[],          // S급 획득 기록
+    iLog:[],          // 전체 아이템 로그 (최대500)
+    dhist:[],         // 주사위 히스토리 (최대200)
+    // 나쿠펜다: null = 비활성, 활성시 {nakuPos, rollsDone}
+    // rollsDone: 안식 착지 후 굴린 횟수 (0,1,2 → 3이 되면 종료)
+    naku:null,
+    nakuWins:0, nakuTotal:0,
+    t0:Date.now(), saved:null,
+  };
+}
+let G = newState();
+let rolling = false, stopFlag = false;
+
+// ═══════════════════════════════════════════════════════
+// 보드 참조
+// ═══════════════════════════════════════════════════════
+function BD(){return G.altered ? BD_ALTERED : BD_NORMAL;}
+function mainRaw(n){const r=BD().main.find(r=>r[0]===n);return r?r[1]:null;}
+function forkRaw(fid,n){
+  const arr = fid===1 ? BD().fork1 : BD().fork2;
+  const r = arr.find(r=>r[0]===`${fid}_${n}`);
+  return r?r[1]:null;
+}
+
+// ═══════════════════════════════════════════════════════
+// 아이템 획득 처리 (중복 보너스 포함)
+// ═══════════════════════════════════════════════════════
+function acquire(key, qty=1){
+  const t = itemType(key);
+  G.cnt[t] = (G.cnt[t]||0) + 1;
+  G.qty[t] = (G.qty[t]||0) + qty;
+  // 중복 보너스
+  const n = G.cnt[t];
+  let bonus = null;
+  if(t==='S캐릭터'){
+    if(n>=2&&n<=7) bonus={탈차원:40};
+    else if(n>=8) bonus={탈차원:80};
+  } else if(t==='A캐릭터'){
+    if(n>=2&&n<=7) bonus={탈차원:6};
+    else if(n>=8) bonus={탈차원:12};
+  } else if(t==='A아크'){
+    bonus={탈차원:4};
+  } else if(t==='B급아크'){
+    bonus={방향치보너스:20};
+  }
+  if(bonus){
+    if(bonus.탈차원){
+      G.qty['탈차원']=(G.qty['탈차원']||0)+bonus.탈차원;
+      G.bonus.탈차원+=bonus.탈차원;
+      G.cnt['탈차원이벤트']=(G.cnt['탈차원이벤트']||0)+1;
+    }
+    if(bonus['방향치보너스']){
+      G.qty['방향치']=(G.qty['방향치']||0)+bonus['방향치보너스'];
+      G.qty['방향치보너스']=(G.qty['방향치보너스']||0)+bonus['방향치보너스'];
+      G.bonus['방향치보너스']+=bonus['방향치보너스'];
+    }
+  }
+  return bonus;
+}
+
+// ═══════════════════════════════════════════════════════
+// S급 획득 처리
+// ═══════════════════════════════════════════════════════
+function onS(source, isCeiling){
+  G.sLog.push({roll:G.totalRolls, count:G.sRoll+1, source, isCeiling, altered:G.altered});
+  if(G.sLog.length>200) G.sLog.shift();
+  G.sRoll = 0;
+  G.pity = 0;
+  G.altered = false;
+}
+
+// ═══════════════════════════════════════════════════════
+// 마일스톤 체크
+// ═══════════════════════════════════════════════════════
+function checkMS(){
+  for(const m of MILESTONES){
+    if(!G.ms[m.key] && G.totalRolls>=m.rolls){
+      G.ms[m.key]=true;
+      acquire(m.reward);
+      return m;
+    }
+  }
+  return null;
+}
+
+// ═══════════════════════════════════════════════════════
+// 보물상자 내부 확률
+// ═══════════════════════════════════════════════════════
+function openChest(t){
+  if(t==='견습생') return Math.random()<0.002 ? 'S캐릭터' : 'B급아크';
+  if(t==='용사')   return Math.random()<0.03  ? 'S캐릭터' : 'B급아크';
+  return null;
+}
+
+// ═══════════════════════════════════════════════════════
+// 나쿠펜다
+// ═══════════════════════════════════════════════════════
+function nakuActive(){return G.naku!==null && G.naku.rollsDone<3;}
+
+function startNaku(playerPos){
+  // 플레이어 위치에서 기본칸 +9칸 앞에 생성
+  const np = ((playerPos-1+9)%54)+1;
+  G.naku = {nakuPos:np, rollsDone:0};
+  G.nakuTotal++;
+  renderNaku();
+}
+
+// 플레이어가 prevPos에서 dice만큼 이동하는 경로에 나쿠펜다가 있는지
+function nakuCatch(prevPos, dice){
+  if(!nakuActive()) return false;
+  const npos = G.naku.nakuPos;
+  for(let s=1; s<=dice; s++){
+    if(((prevPos-1+s)%54)+1 === npos) return true;
+  }
+  return false;
+}
+
+// 플레이어 굴림 후: 포획 실패 시 나쿠 처리
+function afterNaku(){
+  if(!G.naku) return;
+  G.naku.rollsDone++;
+  if(G.naku.rollsDone>=3){
+    // 3회 모두 소모 → 사라짐
+    G.naku = null;
+  } else {
+    // 나쿠펜다 2칸 전진
+    G.naku.nakuPos = ((G.naku.nakuPos-1+2)%54)+1;
+  }
+  renderNaku();
+}
+
+function renderNaku(){
+  // 이전 표시 제거
+  document.querySelectorAll('.sq.naku').forEach(e=>e.classList.remove('naku'));
+  const banner = document.getElementById('naku-banner');
+  const body   = document.getElementById('naku-body');
+  if(nakuActive()){
+    const el = document.querySelector(`[data-sq="${G.naku.nakuPos}"]`);
+    if(el) el.classList.add('naku');
+    const remain = 3 - G.naku.rollsDone;
+    body.innerHTML = `나쿠펜다 위치: <strong>${G.naku.nakuPos}번 칸</strong> | 남은 기회: <strong>${remain}회</strong> | 따라잡으면 탈차원 기물 +30개`;
+    banner.classList.add('show');
+  } else {
+    banner.classList.remove('show');
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// 핵심: 주사위 1회 굴리기
+// ═══════════════════════════════════════════════════════
+function rollOnce(){
+  // ── 천장 90회 확정 ──────────────────────────────────
+  if(G.pity>=89){
+    G.totalRolls++; G.giftCnt++; G.sRoll++; G.pityFired++;
+    onS('천장확정', true);
+    const dupB = acquire('S캐릭터');
+    acquire('천장S');
+    let gift = null;
+    if(G.giftCnt>=10){
+      G.giftCnt=0; G.giftTotal++;
+      gift = Math.random()<0.2 ? '선물A캐릭터' : '선물A아크';
+      acquire(gift);
+    }
+    const ms = checkMS();
+    rebuildBoard();
+    G.iLog.push({roll:G.totalRolls,dice:null,sq:'천장',key:'S캐릭터',chest:null,dupB,gift,ms,naku:false,ceil:true,ts:Date.now()});
+    if(G.iLog.length>500) G.iLog.shift();
+    return {dice:null,sq:'천장',key:'S캐릭터',chest:null,dupB,gift,ms,nakuCaught:false,ceil:true};
+  }
+
+  // ── 일반 굴리기 ─────────────────────────────────────
+  const dice = Math.floor(Math.random()*6)+1;
+  G.totalRolls++; G.dfreq[dice]++; G.dhist.push(dice);
+  if(G.dhist.length>200) G.dhist.shift();
+  G.giftCnt++; G.sRoll++;
+
+  // 이동 전 위치 저장 (나쿠 판정용)
+  const prevPos = G.pos;
+
+  // 이동
+  let sq, key;
+  if(G.status==='NORMAL'){
+    const np = ((G.pos-1+dice)%54)+1;
+    G.pos = np; key = mainRaw(np); sq = String(np);
+    if(np===17){G.status='FORK_WAIT';G.forkId=1;G.forkPos=null;}
+    else if(np===43){G.status='FORK_WAIT';G.forkId=2;G.forkPos=null;}
+  } else if(G.status==='FORK_WAIT'){
+    G.forkPos = dice;
+    key = forkRaw(G.forkId, dice);
+    sq = `${G.forkId}_${dice}`;
+    G.status = 'FORK_INSIDE';
+  } else { // FORK_INSIDE
+    const sum = G.forkPos + dice;
+    if(sum<=9){
+      G.forkPos = sum;
+      key = forkRaw(G.forkId, sum);
+      sq = `${G.forkId}_${sum}`;
+    } else {
+      const ov = sum-9;
+      const destRaw = G.forkId===1 ? 18+ov : 44+ov;
+      const dest = destRaw > 54 ? destRaw - 54 : destRaw;
+      G.pos = dest; key = mainRaw(dest); sq = String(dest);
+      G.forkId=null; G.forkPos=null; G.status='NORMAL';
+      if(dest===17){G.status='FORK_WAIT';G.forkId=1;}
+      else if(dest===43){G.status='FORK_WAIT';G.forkId=2;}
+    }
+  }
+
+  const t = itemType(key);
+  const q = itemQty(key);
+
+  // ── 나쿠펜다 포획 체크 (기본칸 이동일 때만) ──────────
+  let nakuCaught = false;
+  if(G.status==='NORMAL' && nakuActive()){
+    if(nakuCatch(prevPos, dice)){
+      nakuCaught = true;
+      G.nakuWins++;
+      G.qty['탈차원'] = (G.qty['탈차원']||0)+30;
+      G.bonus.탈차원 += 30;
+      G.cnt['탈차원이벤트']=(G.cnt['탈차원이벤트']||0)+1;
+      G.naku = null;
+      renderNaku();
+    } else {
+      afterNaku(); // 포획 실패 → 나쿠 2칸 전진 or 사라짐
+    }
+  }
+
+  // ── 아이템 처리 ──────────────────────────────────────
+  let chest=null, dupB=null;
+
+  if(t==='안식의땅'||key==='안식A아크'||key==='안식뽑기권'){
+    // 안식의 땅: 나쿠펜다 생성 (기본칸에 있을 때만)
+    if(G.status==='NORMAL') startNaku(G.pos);
+    // 칸별 추가 보상
+    if(key==='안식A아크'){
+      dupB = acquire('A아크');
+    } else if(key==='안식뽑기권'){
+      acquire('뽑기권1', 1);
+    }
+    G.pity++;
+    if(G.pity>=70 && !G.altered){G.altered=true; rebuildBoard();}
+
+  } else if(t==='견습생' || t==='용사'){
+    // 보물상자
+    chest = openChest(t);
+    acquire(key, q); // 보물상자 진입 카운트
+    dupB = acquire(chest);
+    if(chest==='S캐릭터'){
+      onS(sq+'('+t+')', false);
+      rebuildBoard();
+    } else {
+      G.pity++;
+      if(G.pity>=70 && !G.altered){G.altered=true; rebuildBoard();}
+    }
+
+  } else if(t==='S캐릭터'){
+    dupB = acquire(key, q);
+    onS(sq, false);
+    rebuildBoard();
+
+  } else {
+    dupB = acquire(key, q);
+    // 뽑기권 칸 도달 횟수 별도 카운트
+    if(itemType(key)==='뽑기권') G.cnt['뽑기권칸']=(G.cnt['뽑기권칸']||0)+1;
+    G.pity++;
+    if(G.pity>=70 && !G.altered){G.altered=true; rebuildBoard();}
+  }
+
+  // ── 포인트 선물 ──────────────────────────────────────
+  let gift = null;
+  if(G.giftCnt>=10){
+    G.giftCnt=0; G.giftTotal++;
+    gift = Math.random()<0.2 ? '선물A캐릭터' : '선물A아크';
+    acquire(gift);
+  }
+
+  // ── 마일스톤 ─────────────────────────────────────────
+  const ms = checkMS();
+
+  G.iLog.push({roll:G.totalRolls,dice,sq,key,chest,dupB,gift,ms,naku:nakuCaught,ceil:false,ts:Date.now()});
+  if(G.iLog.length>500) G.iLog.shift();
+  return {dice,sq,key,chest,dupB,gift,ms,nakuCaught,ceil:false};
+}
+
+// ═══════════════════════════════════════════════════════
+// 굴리기 UI
+// ═══════════════════════════════════════════════════════
+const DPAT = {
+  1:[0,0,0,0,1,0,0,0,0],2:[1,0,0,0,0,0,0,0,1],3:[1,0,0,0,1,0,0,0,1],
+  4:[1,0,1,0,0,0,1,0,1],5:[1,0,1,0,1,0,1,0,1],6:[1,0,1,1,0,1,1,0,1],
+};
+function animDice(v){
+  const f=document.getElementById('dface');
+  f.classList.remove('roll'); void f.offsetWidth; f.classList.add('roll');
+  for(let i=0;i<9;i++) document.getElementById('d'+i).classList.toggle('on',!!DPAT[v]?.[i]);
+  document.getElementById('dlast').textContent=v;
+}
+function hilite(sqId){
+  document.querySelectorAll('.sq.active,.fsq.active').forEach(e=>e.classList.remove('active'));
+  document.querySelectorAll('.sq.flash,.fsq.flash').forEach(e=>e.classList.remove('flash'));
+  const el = document.querySelector(`[data-sq="${sqId}"]`);
+  if(el){el.classList.add('active','flash'); setTimeout(()=>el.classList.remove('flash'),350);}
+}
+function setBtns(on){
+  ['btn1','btn10'].forEach(id=>document.getElementById(id).disabled=!on);
+  if(on) document.getElementById('btnS').disabled=false;
+}
+function dl(ms){return new Promise(r=>setTimeout(r,ms));}
+
+async function doRoll(n){
+  if(rolling) return;
+  rolling=true; stopFlag=false; setBtns(false);
+  let lastGift=null,lastMs=null,pityFired=false,altFired=false,nakuFired=false;
+  const wasAlt = G.altered;
+  for(let i=0;i<n;i++){
+    const r = rollOnce();
+    if(r.dice) animDice(r.dice);
+    if(r.sq!=='천장') hilite(r.sq);
+    if(r.gift) lastGift=r.gift;
+    if(r.ms) lastMs=r.ms;
+    if(r.ceil) pityFired=true;
+    if(G.altered&&!wasAlt) altFired=true;
+    if(r.nakuCaught) nakuFired=true;
+    if(n===1||i===n-1) showPopup(r);
+    syncUI();
+    if(i<n-1) await dl(n===10?100:0);
+  }
+  // 배너
+  if(pityFired)       showBanner('⚡ S급 천장 발동!','S급 캐릭터 확정 획득','#ffd700','#ffd70020');
+  else if(nakuFired)  showBanner('🌸 나쿠펜다 포획!','탈차원 기물 +30개 획득','#ffb7c5','#ffb7c520');
+  else if(altFired)   showBanner('🔥 보드 변형 발동!','S급 칸 대폭 증가','#ff5f7e','#ff5f7e18');
+  else if(lastMs)     showBanner(`🎉 [${lastMs.event}] 달성!`,meta(lastMs.reward).label+' 1개 지급',lastMs.col,lastMs.bg);
+  else if(lastGift)   showBanner('🎁 포인트 선물!',lastGift==='선물A캐릭터'?'A급 캐릭터 획득':'A급 아크 획득','#38c9b0','#38c9b018');
+  renderAll(); rolling=false; setBtns(true);
+}
+
+async function rollUntilS(){
+  if(rolling) return;
+  rolling=true; stopFlag=false; setBtns(false);
+  const start = G.totalRolls;
+  const btnS = document.getElementById('btnS');
+  btnS.textContent='■ 중지'; btnS.onclick=()=>{stopFlag=true;}; btnS.disabled=false;
+  let found=false;
+  while(!found && !stopFlag){
+    const r = rollOnce();
+    if(r.dice) animDice(r.dice);
+    if(r.sq!=='천장') hilite(r.sq);
+    syncUI();
+    const isS = (itemType(r.key)==='S캐릭터')||(r.chest==='S캐릭터')||r.ceil;
+    if(isS){
+      found=true;
+      showPopup(r);
+      showBanner('✦ S급 캐릭터 획득!',`이번 S까지 ${G.totalRolls-start}회 소모`,'#c77dff','#c77dff18');
+    }
+    await dl(20);
+  }
+  renderAll(); rolling=false;
+  btnS.textContent='S까지'; btnS.onclick=()=>rollUntilS(); setBtns(true);
+}
+
+// ═══════════════════════════════════════════════════════
+// 팝업
+// ═══════════════════════════════════════════════════════
+let popT=null;
+function showPopup(r){
+  const {dice,sq,key,chest,dupB,gift,ceil,nakuCaught} = r;
+  const popup = document.getElementById('popup');
+  const dispKey = chest||key;
+  const m = meta(ceil?'천장S':dispKey);
+  popup.style.borderColor = m.col;
+  document.getElementById('psq').textContent = ceil?'⚡ 천장 발동':sq+'번 칸';
+  document.getElementById('pitem').textContent = ceil?'S급 캐릭터 확정!':meta(key).label;
+  document.getElementById('pitem').style.color = m.col;
+  const sub = document.getElementById('psub');
+  if(chest){const cm=meta(chest);sub.textContent='→ '+cm.label;sub.style.color=cm.col;}
+  else{sub.textContent=dice?'눈금: '+dice:'';sub.style.color='var(--tx3)';}
+  const bn = document.getElementById('pbonus');
+  let bt='';
+  if(dupB){if(dupB.탈차원)bt='탈차원 +'+dupB.탈차원;else if(dupB['방향치보너스'])bt='방향치 +'+dupB['방향치보너스'];}
+  if(gift) bt+=(bt?' · ':'')+meta(gift).label;
+  if(nakuCaught) bt+=(bt?' · ':'')+'🌸탈차원+30';
+  if(bt){bn.textContent=bt;bn.style.color=m.col;bn.style.background=m.bg;bn.classList.add('show');}
+  else bn.classList.remove('show');
+  popup.classList.add('show');
+  if(popT) clearTimeout(popT);
+  popT = setTimeout(()=>popup.classList.remove('show'),1100);
+}
+
+let evT=null;
+function showBanner(title,item,col,bg){
+  const b=document.getElementById('evbanner');
+  b.style.background=bg; b.style.border='1px solid '+col+'60';
+  document.getElementById('ev-title').textContent=title;
+  document.getElementById('ev-title').style.color=col;
+  document.getElementById('ev-item').textContent=item;
+  document.getElementById('ev-item').style.color=col;
+  b.classList.add('show');
+  if(evT) clearTimeout(evT);
+  evT=setTimeout(()=>b.classList.remove('show'),3500);
+}
+
+// ═══════════════════════════════════════════════════════
+// UI 동기화
+// ═══════════════════════════════════════════════════════
+function syncUI(){
+  document.getElementById('st-rolls').textContent = G.totalRolls;
+  const posStr = G.pos===0 ? 'START' : G.status==='FORK_INSIDE'&&G.forkPos ? `${G.forkId}_${G.forkPos}` : G.pos+'번';
+  document.getElementById('st-pos').textContent = posStr;
+  document.getElementById('st-pity').textContent = G.pity+'/90';
+  document.getElementById('st-pity').className = G.pity>=80?'d':G.pity>=70?'w':'';
+  document.getElementById('st-gift').textContent = G.giftCnt+'/10';
+  document.getElementById('st-mode').textContent = G.altered?'변형':'기본';
+
+  // 모드 배지
+  const mb = document.getElementById('mode-badge');
+  mb.textContent = G.altered?'변형 보드':'기본 보드';
+  mb.className = 'mode-badge '+(G.altered?'mb-altered':'mb-normal');
+  document.getElementById('board-title').textContent = G.altered?'🔥 변형 보드':'기본 보드';
+
+  // 현재 위치
+  let big,sub,rawKey;
+  if(G.pos===0){big='START';sub='시작 지점';rawKey=null;}
+  else if(G.status==='NORMAL'){big=G.pos;sub='기본칸 '+G.pos+'번';rawKey=mainRaw(G.pos);}
+  else if(G.status==='FORK_WAIT'){big=G.pos+'★';sub='갈림길'+G.forkId+' 진입 대기';rawKey=mainRaw(G.pos);}
+  else{big=G.forkId+'_'+G.forkPos;sub='갈림길'+G.forkId+' 내부 '+G.forkPos+'번';rawKey=forkRaw(G.forkId,G.forkPos);}
+  document.getElementById('pos-big').textContent=big;
+  document.getElementById('pos-sub').textContent=sub;
+  const pm=meta(rawKey||'');
+  const badge=document.getElementById('pos-badge');
+  badge.textContent=pm.label; badge.style.color=pm.col; badge.style.background=pm.bg;
+
+  // 상태 인디케이터
+  const ind=document.getElementById('state-ind');
+  if(G.pity>=89){ind.className='sind sn-PITY';ind.textContent='⚡ 다음 굴림: S급 확정!';}
+  else if(nakuActive()){ind.className='sind sn-NAKU';ind.textContent=`🌸 나쿠펜다 추격 중 (${3-G.naku.rollsDone}회 남음)`;}
+  else{
+    ind.className='sind sn-'+G.status;
+    const sl={NORMAL:'● 일반 이동 중',FORK_WAIT:'▶ 갈림길 진입 대기',FORK_INSIDE:'◆ 갈림길 내부 이동 중'};
+    ind.textContent=sl[G.status];
+  }
+
+  // 천장 게이지
+  const pct=G.pity/90*100;
+  const gb=document.getElementById('gb-pity');
+  gb.style.width=pct+'%';
+  gb.style.background=G.pity>=80?'var(--red)':G.pity>=70?'var(--amber)':'var(--green)';
+  const gv=document.getElementById('g-pity');
+  gv.textContent=G.pity+'/90';
+  gv.className='gval '+(G.pity>=80?'d':G.pity>=70?'w':'ok');
+
+  // 선물 게이지
+  document.getElementById('gb-gift').style.width=(G.giftCnt/10*100)+'%';
+  document.getElementById('gift-txt').textContent='포인트 선물까지: '+(10-G.giftCnt)+'회';
+  document.getElementById('gift-tot').textContent='총'+G.giftTotal+'회';
+
+  updateToggleBtn();
+  // 마일스톤
+  MILESTONES.forEach(m=>{
+    const row=document.getElementById(m.id); if(!row) return;
+    const done=G.ms[m.key];
+    const tag=row.querySelector('.ms-tag');
+    row.className='ms-row'+(done?' ms-done':'');
+    if(done){tag.textContent='✓ 달성';tag.style.background=m.bg;tag.style.color=m.col;}
+    else{tag.textContent='미달성';}
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// 확률 통계 테이블
+// 순서: 보물상자 진입 → 기본 아이템 확률 → 마일스톤 → 포인트선물 → 안식의 땅 → 기댓값형
+// ═══════════════════════════════════════════════════════
+function pRow(label, colKey, theory, count, roll){
+  const m=meta(colKey); const t=theory;
+  const tStr=t!=null?(t*100).toFixed(4)+'%':'—';
+  const act=roll>0?count/roll:null;
+  const aStr=act!=null?(act*100).toFixed(4)+'%':'—';
+  let dStr='—';
+  if(act!=null&&t!=null){
+    const d=act-t;
+    const cls=d>t*0.1?'dp':d<-t*0.1?'dn':'dz';
+    dStr=`<span class="${cls}">${d>=0?'+':''}${(d*100).toFixed(2)}%p</span>`;
+  }
+  return `<tr><td><span class="ib" style="color:${m.col};background:${m.bg}">${label}</span></td>`+
+    `<td class="mono">${tStr}</td><td class="mono">${aStr}</td><td class="mono">${count}</td><td>${dStr}</td></tr>`;
+}
+function evRow(label, colKey, ev, qty, roll, unit){
+  const m=meta(colKey);
+  const act=roll>0?qty/roll:null;
+  let dStr='—';
+  if(act!=null){const d=act-ev;const cls=d>ev*0.1?'dp':d<-ev*0.1?'dn':'dz';dStr=`<span class="${cls}">${d>=0?'+':''}${d.toFixed(4)}${unit}</span>`;}
+  return `<tr><td><span class="ib" style="color:${m.col};background:${m.bg}">${label}</span></td>`+
+    `<td class="mono">${ev}${unit}/회</td><td class="mono">${act!=null?act.toFixed(4)+unit+'/회':'—'}</td><td class="mono">${qty}${unit}</td><td>${dStr}</td></tr>`;
+}
+function sumRow(label, theory, count, roll){
+  const act=roll>0?count/roll:null;
+  const d=act!=null?act-theory:null;
+  const dStr=d!=null?`<span class="${Math.abs(d)<0.02?'dz':d>0?'dp':'dn'}">${d>=0?'+':''}${(d*100).toFixed(2)}%p</span>`:'—';
+  return `<tr class="sum-row"><td>${label}</td><td class="mono">${(theory*100).toFixed(2)}%</td>`+
+    `<td class="mono">${act!=null?(act*100).toFixed(2)+'%':'—'}</td><td class="mono">${count}</td><td>${dStr}</td></tr>`;
+}
+
+function renderProb(){
+  const r=G.totalRolls; const c=G.cnt; const q=G.qty;
+  let h='';
+  // ── 0. 보물상자 진입 ──
+  h+=`<tr><td colspan="5" class="shdr">📦 보물상자 진입 확률</td></tr>`;
+  h+=pRow('견습생 보물상자','견습생',0.4593,c['견습생']||0,r);
+  h+=pRow('용사 보물상자','용사',0.2007,c['용사']||0,r);
+  h+=sumRow('보물상자 합계',0.4593+0.2007,(c['견습생']||0)+(c['용사']||0),r);
+  h+=`<tr><td colspan="5" class="sdiv"></td></tr>`;
+  // ── 1. 기본 아이템 확률 ──
+  h+=`<tr><td colspan="5" class="shdr">📊 기본 아이템 확률</td></tr>`;
+  h+=pRow('S급 캐릭터','S캐릭터',0.0187,c['S캐릭터']||0,r);
+  const pc=c['천장S']||0;
+  h+=`<tr><td><span class="ib" style="color:#ffd700;background:#ffd70018">S급 천장 확정</span></td>`+
+    `<td class="mono">—</td><td class="mono">${r>0?(pc/r*100).toFixed(4)+'%':'—'}</td>`+
+    `<td class="mono">${pc}</td><td class="mono dz">×${G.pityFired}</td></tr>`;
+  h+=`<tr><td colspan="5" style="font-size:10px;color:var(--tx3);padding:2px 6px">변형보드: ${G.altered?'<span style="color:var(--red)">발동중</span>':'미발동'} | 천장카운트: ${G.pity}/90</td></tr>`;
+  h+=pRow('A급 캐릭터','A캐릭터',0.1167,(c['A캐릭터']||0)+(c['선물A캐릭터']||0),r);
+  h+=pRow('A급 아크','A아크',0.1131,(c['A아크']||0)+(c['선물A아크']||0),r);
+  h+=pRow('B급 아크','B급아크',0.6533,c['B급아크']||0,r);
+  h+=pRow('글라이딩 스킨','글라이딩스킨',0.0296,c['글라이딩스킨']||0,r);
+  h+=pRow('탈것 스킨','탈것스킨',0.0100,c['탈것스킨']||0,r);
+  h+=pRow('한정 스킨','한정스킨',0.0068,c['한정스킨']||0,r);
+  // 확률형 총합
+  // baseTheory: 기본 아이템 확률 섹션에 표시된 항목 이론값 합계
+  // S(1.87) + A캐릭(11.67) + A아크(11.31) + B급아크(65.33) + 글라이딩(2.96) + 탈것(1.00) + 한정(0.68) + 기타(5.18) = 100%
+  const baseTheory=0.0187+0.1167+0.1131+0.6533+0.0296+0.0100+0.0068+0.0518;
+  // baseCnt: 섹션 내 모든 항목 실측 횟수 합산
+  // A캐릭터·A아크는 선물 포함 버전으로 계산 (이미 위에서 합산됨)
+  const aChrTotal=(c['A캐릭터']||0)+(c['선물A캐릭터']||0);
+  const aArcTotal=(c['A아크']||0)+(c['선물A아크']||0);
+  const etcTotal2=(c['뽑기권칸']||0)+(c['탈차원이벤트']||0);
+  const baseCnt=(c['S캐릭터']||0)+(c['천장S']||0)+aChrTotal+aArcTotal+(c['B급아크']||0)+(c['글라이딩스킨']||0)+(c['탈것스킨']||0)+(c['한정스킨']||0)+etcTotal2;
+  // 기타 아이템 (뽑기권 + 탈차원 기물) 통합 행
+  {
+    const etcTheory = 0.1547;
+    const etcCnt = (c['뽑기권칸']||0)+(c['탈차원이벤트']||0);
+    const etcAct = r>0 ? etcCnt/r : null;
+    const etcD = etcAct!=null ? etcAct-etcTheory : null;
+    const etcDStr = etcD!=null ? `<span class="${Math.abs(etcD)<etcTheory*0.1?'dz':etcD>0?'dp':'dn'}">${etcD>=0?'+':''}${(etcD*100).toFixed(2)}%p</span>` : '—';
+    h+=`<tr><td><span class="ib" style="color:#4caf7d;background:#4caf7d18">기타 아이템 (뽑기권 + 탈차원 기물)</span></td>`+
+      `<td class="mono">${(etcTheory*100).toFixed(2)}%</td>`+
+      `<td class="mono">${etcAct!=null?(etcAct*100).toFixed(4)+'%':'—'}</td>`+
+      `<td class="mono">${etcCnt}</td>`+
+      `<td>${etcDStr}</td></tr>`;
+  }
+  h+=`<tr><td colspan="5" class="sdiv"></td></tr>`;
+  // ── 2. 마일스톤 ──
+  h+=`<tr><td colspan="5" class="shdr">🏆 마일스톤</td></tr>`;
+  MILESTONES.forEach(m=>{
+    const done=G.ms[m.key];
+    h+=`<tr><td colspan="4" style="font-size:11px;color:${done?'var(--green)':'var(--tx3)'}">${done?'✓':''} ${m.rolls}회 [${m.event}] → ${meta(m.reward).label}</td>`+
+      `<td class="mono" style="color:${done?'var(--green)':'var(--tx3)'}">${done?'달성':'미달성'}</td></tr>`;
+  });
+  h+=`<tr><td colspan="5" class="sdiv"></td></tr>`;
+  // ── 3. 포인트 선물 ──
+  h+=`<tr><td colspan="5" class="shdr">🎁 포인트 선물 (10회마다)</td></tr>`;
+  h+=pRow('A급 캐릭터 (선물)','선물A캐릭터',0.0200,c['선물A캐릭터']||0,r);
+  h+=pRow('A급 아크 (선물)','선물A아크',0.0800,c['선물A아크']||0,r);
+  h+=`<tr><td colspan="5" style="font-size:11px;color:var(--tx3);padding:2px 6px">선물 발동: ${G.giftTotal}회</td></tr>`;
+  h+=`<tr><td colspan="5" class="sdiv"></td></tr>`;
+  // ── 4. 안식의 땅 ──
+  h+=`<tr><td colspan="5" class="shdr">🌸 안식의 땅 (22번·49번 칸)</td></tr>`;
+  h+=`<tr><td><span class="ib" style="color:#ffb7c5;background:#ffb7c518">나쿠펜다 포획</span></td>`+
+    `<td class="mono dz">이벤트형</td>`+
+    `<td class="mono">${r>0?(G.nakuWins/r*100).toFixed(4)+'%':'—'}</td>`+
+    `<td class="mono">${G.nakuWins}승/${G.nakuTotal}시도</td>`+
+    `<td class="mono" style="color:var(--teal)">탈차원+30</td></tr>`;
+  h+=`<tr><td colspan="5" class="sdiv"></td></tr>`;
+  // ── 5. 기댓값형 ──
+  h+=`<tr><td colspan="5" class="shdr">📈 기댓값형 아이템 (1회당 평균 수량)</td></tr>`;
+  const baseDir=(q['방향치']||0)-(q['방향치보너스']||0);
+  h+=evRow('방향치 기물','방향치30',5.662,q['방향치']||0,r,'개');
+  h+=`<tr><td colspan="5" style="font-size:10px;color:var(--tx3);padding:1px 6px">└ 보드기본: ${baseDir}개 | B급아크보너스: ${q['방향치보너스']||0}개</td></tr>`;
+  h+=evRow('탈차원 기물','S캐릭터',0.1746,q['탈차원']||0,r,'개');
+  h+=evRow('뽑기권','뽑기권1',0.0351,q['뽑기권']||0,r,'개');
+  document.getElementById('ptbody').innerHTML=h;
+}
+
+function renderSLog(){
+  const list=document.getElementById('slog-list');
+  const sum=document.getElementById('slog-sum');
+  if(!G.sLog.length){sum.textContent='S급 기록 없음';list.innerHTML='';return;}
+  const total=G.sLog.length;
+  const avg=(G.sLog.reduce((a,r)=>a+r.count,0)/total).toFixed(1);
+  const mn=Math.min(...G.sLog.map(r=>r.count));
+  const mx=Math.max(...G.sLog.map(r=>r.count));
+  sum.innerHTML=`총 <strong style="color:#c77dff">${total}회</strong> | 평균 <strong style="color:#ffd700">${avg}회</strong> 소모 | 최소 ${mn} / 최대 ${mx}`;
+  list.innerHTML=[...G.sLog].reverse().map((e,i)=>{
+    const idx=total-i;
+    return `<div class="slog-entry"><div class="sle-hdr"><span class="sle-n">${idx}번째 S급</span><span class="sle-r">${e.count}회 소모</span></div>`+
+      `<div class="sle-d">굴림 #${e.roll} | 칸: ${e.source}`+
+      `${e.isCeiling?'<span class="sbadge" style="background:#ffd70018;color:#ffd700">⚡천장</span>':''}`+
+      `${e.altered?'<span class="sbadge" style="background:#ff5f7e18;color:#ff5f7e">🔥변형</span>':''}</div></div>`;
+  }).join('');
+}
+
+function renderLog(){
+  const list=document.getElementById('ilog');
+  if(!G.iLog.length){list.innerHTML='<div style="color:var(--tx3);font-size:12px;padding:10px 0">기록 없음</div>';return;}
+  list.innerHTML=[...G.iLog].reverse().slice(0,150).map(e=>{
+    const dm=meta(e.chest||e.key);
+    let ex='';
+    if(e.ceil) ex='<span style="color:#ffd700;font-size:10px">⚡천장</span>';
+    else if(e.chest){const cm=meta(e.chest);ex=`<span class="lx" style="color:${cm.col}">→${cm.label}</span>`;}
+    if(e.dupB){if(e.dupB.탈차원)ex+=`<span class="lx" style="color:#38c9b0">+탈차원×${e.dupB.탈차원}</span>`;else if(e.dupB['방향치보너스'])ex+=`<span class="lx" style="color:#4a9eff">+방향치×${e.dupB['방향치보너스']}</span>`;}
+    if(e.gift){const gm=meta(e.gift);ex+=`<span class="lx" style="color:${gm.col}">🎁${gm.label}</span>`;}
+    if(e.ms)ex+=`<span class="lx" style="color:#f5a623">🏆${e.ms.event}</span>`;
+    if(e.naku)ex+=`<span class="lx" style="color:#ffb7c5">🌸탈차원+30</span>`;
+    return `<div class="lrow"><span class="lr">#${e.roll}</span><span class="ld">${e.dice?'눈'+e.dice:'⚡'}</span>`+
+      `<span class="ls">${e.sq}</span><span class="li"><span class="ib" style="color:${dm.col};background:${dm.bg}">${meta(e.key).label}</span>${ex}</span></div>`;
+  }).join('');
+}
+
+function renderDice(){
+  const maxF=Math.max(...[1,2,3,4,5,6].map(k=>G.dfreq[k]||0),1);
+  const r=G.totalRolls;
+  document.getElementById('fbars').innerHTML=[1,2,3,4,5,6].map(k=>{
+    const cnt=G.dfreq[k]||0;const a=r>0?cnt/r:0;
+    const bw=r>0?Math.round(a/(maxF/r)*100):0;
+    const tw=r>0?Math.round((1/6)/(maxF/r)*100):16;
+    const cls=a>1/6+0.02?'ov':a<1/6-0.02?'un':'';
+    return `<div class="frow"><span class="flb">${k}</span><div class="fw"><div class="fb ${cls}" style="width:${bw}%"></div><div class="fline" style="left:${tw}%"></div></div><span class="fv">${cnt}회 (${(a*100).toFixed(1)}%)</span></div>`;
+  }).join('');
+  document.getElementById('rdice').innerHTML=G.dhist.slice(-100).map(d=>`<div class="md d${d}">${d}</div>`).join('');
+}
+
+function renderAll(){renderProb();renderSLog();renderLog();renderDice();}
+
+// ═══════════════════════════════════════════════════════
+// 탭
+// ═══════════════════════════════════════════════════════
+function tab(id){
+  document.querySelectorAll('.tbtn').forEach((b,i)=>b.classList.toggle('on',['prob','slog','log','dice'][i]===id));
+  document.querySelectorAll('.tpane').forEach(p=>p.classList.remove('on'));
+  document.getElementById('tab-'+id).classList.add('on');
+  if(id==='prob')renderProb();else if(id==='slog')renderSLog();else if(id==='log')renderLog();else renderDice();
+}
+
+// ═══════════════════════════════════════════════════════
+// 저장 / 불러오기 / 초기화
+// ═══════════════════════════════════════════════════════
+// ── 보드 강제 전환 버튼 ──
+function toggleBoard(){
+  G.altered = !G.altered;
+  rebuildBoard();
+  syncUI();
+  updateToggleBtn();
+  toast(G.altered ? '🔥 변형 보드로 전환됨' : '기본 보드로 복귀', G.altered ? '' : 'ok');
+}
+function updateToggleBtn(){
+  const btn = document.getElementById('btn-toggle-board');
+  if(!btn) return;
+  if(G.altered){
+    btn.textContent = '🔵 기본 보드로 복귀';
+    btn.style.background = 'var(--blb)';
+    btn.style.borderColor = '#4a9eff40';
+    btn.style.color = 'var(--blue)';
+  } else {
+    btn.textContent = '🔥 변형 보드로 전환';
+    btn.style.background = 'var(--rdb)';
+    btn.style.borderColor = '#ff5f7e40';
+    btn.style.color = 'var(--red)';
+  }
+}
+
+const SK='stdBoard_v1';
+function saveGame(){
+  try{localStorage.setItem(SK,JSON.stringify(G));G.saved=Date.now();toast('저장 완료','ok');updateSInfo();}
+  catch(e){toast('저장 실패','err');}
+}
+function loadGame(){
+  try{
+    const raw=localStorage.getItem(SK);if(!raw){toast('저장 기록 없음','err');return;}
+    G=JSON.parse(raw);
+    if(!G.naku)G.naku=null;if(!G.qty)G.qty={};if(!G.bonus)G.bonus={탈차원:0,'방향치보너스':0};
+    if(!G.sLog)G.sLog=[];if(!G.ms)G.ms={ms50:false,ms120:false,ms200:false};
+    if(G.sRoll===undefined)G.sRoll=0;
+    rebuildBoard();syncUI();renderAll();updateSInfo();renderNaku();toast('불러오기 완료','ok');
+  }catch(e){toast('불러오기 실패','err');}
+}
+function resetGame(){
+  if(!confirm('모든 기록을 초기화하시겠습니까?'))return;
+  G=newState();rebuildBoard();syncUI();renderAll();renderNaku();
+  document.querySelector('[data-sq="1"]')?.classList.add('active');toast('초기화 완료');
+}
+function updateSInfo(){
+  const el=document.getElementById('sinfo');
+  const raw=localStorage.getItem(SK);
+  if(!raw){el.textContent='저장된 기록 없음';return;}
+  try{const d=JSON.parse(raw);el.textContent=`저장: ${new Date(d.saved||d.t0).toLocaleString()} (${d.totalRolls}회)`;}
+  catch{el.textContent='저장 데이터 오류';}
+}
+
+// ═══════════════════════════════════════════════════════
+// CSV 출력
+// ═══════════════════════════════════════════════════════
+function exportCSV(){
+  if(!G.iLog.length){toast('기록 없음','err');return;}
+  const BOM='\uFEFF';
+  let csv='굴림,눈금,칸,아이템,유형,수량,보물상자결과,천장,중복보너스,선물,마일스톤,나쿠포획\n';
+  G.iLog.forEach(e=>{
+    const bonus=e.dupB?(e.dupB.탈차원?'탈차원+'+e.dupB.탈차원:e.dupB['방향치보너스']?'방향치+'+e.dupB['방향치보너스']:''):'';
+    csv+=`${e.roll},${e.dice||'천장'},${e.sq},"${meta(e.key).label}","${itemType(e.key)}",${itemQty(e.key)},"${e.chest||''}",${e.ceil?'Y':'N'},"${bonus}","${e.gift||''}","${e.ms?e.ms.event:''}",${e.naku?'Y':'N'}\n`;
+  });
+  csv+='\nS캐릭터 획득 기록\n순번,굴림번호,이번S소모,위치,천장,변형보드\n';
+  G.sLog.forEach((e,i)=>csv+=`${i+1},${e.roll},${e.count},"${e.source}",${e.isCeiling?'Y':'N'},${e.altered?'Y':'N'}\n`);
+  csv+=`\n총굴림,${G.totalRolls}\nS획득,${G.sLog.length}\n천장발동,${G.pityFired}\n탈차원합,${G.qty['탈차원']||0}\n방향치합,${G.qty['방향치']||0}\n안식시도,${G.nakuTotal}\n안식성공,${G.nakuWins}\n`;
+  const blob=new Blob([BOM+csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download=`보드_${new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')}.csv`;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+  toast('CSV 완료','ok');
+}
+
+// ═══════════════════════════════════════════════════════
+// 토스트
+// ═══════════════════════════════════════════════════════
+let toastT=null;
+function toast(msg,t=''){
+  const el=document.getElementById('toast');el.textContent=msg;
+  el.className='toast'+(t?' '+t:'');void el.offsetWidth;el.classList.add('show');
+  if(toastT)clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),2200);
+}
+
+// ═══════════════════════════════════════════════════════
+// 보드 렌더링 (25×13 그리드)
+// ═══════════════════════════════════════════════════════
+function rebuildBoard(){
+  const GRID_COLS=25, GRID_ROWS=11;
+  const bd=BD();
+  const boardEl=document.getElementById('board');
+  boardEl.innerHTML='';
+
+  // 위치 → 칸 정보 맵 빌드
+  const posMap=new Map();
+  // 스타트 타일
+  posMap.set(`${START_POS[0]},${START_POS[1]}`,{id:'start',key:null,isForkEntry:false,isStart:true});
+  MAIN_POS_DATA.forEach(([n,r,c])=>{
+    const entry=bd.main.find(([num])=>num===n);
+    if(entry){
+      const [,k]=entry;
+      posMap.set(`${r},${c}`,{id:String(n),key:k,isForkEntry:n===18||n===44});
+    }
+  });
+  FORK1_POS_DATA.forEach(([fid,r,c])=>{
+    const entry=bd.fork1.find(([id])=>id===fid);
+    if(entry){const [,k]=entry;posMap.set(`${r},${c}`,{id:fid,key:k,isForkEntry:false});}
+  });
+  FORK2_POS_DATA.forEach(([fid,r,c])=>{
+    const entry=bd.fork2.find(([id])=>id===fid);
+    if(entry){const [,k]=entry;posMap.set(`${r},${c}`,{id:fid,key:k,isForkEntry:false});}
+  });
+
+  // 325셀 전부 렌더링
+  for(let r=0;r<GRID_ROWS;r++){
+    for(let c=0;c<GRID_COLS;c++){
+      const div=document.createElement('div');
+      const cell=posMap.get(`${r},${c}`);
+      if(cell){
+        const {id,key,isForkEntry,isStart}=cell;
+        if(isStart){
+          div.className='sq start-tile';
+          div.dataset.sq='start';
+          div.title='스타트 지점';
+          div.innerHTML='<span class="sn" style="font-size:5px">START</span>';
+        } else {
+          div.className='sq '+sqCls(key)+(isForkEntry?' fork-entry':'');
+          div.dataset.sq=id;
+          div.title=`${id}: ${meta(key).label}`;
+          div.innerHTML=`<span class="sn">${id}${isForkEntry?'★':''}</span><span class="si">${sqShort(key)}</span>`;
+        }
+      } else {
+        div.className='sq empty-cell';
+      }
+      boardEl.appendChild(div);
+    }
+  }
+
+  // 현재 위치 복원
+  const curSq=G.status==='FORK_INSIDE'&&G.forkPos?`${G.forkId}_${G.forkPos}`:G.pos===0?'start':String(G.pos);
+  hilite(curSq);
+  renderNaku();
+}
+
+// ═══════════════════════════════════════════════════════
+// 초기화
+// ═══════════════════════════════════════════════════════
+rebuildBoard();
+syncUI();
+renderAll();
+updateSInfo();
+updateToggleBtn();
+document.querySelector('[data-sq="start"]')?.classList.add('active');
+</script>
+</body>
+</html>
